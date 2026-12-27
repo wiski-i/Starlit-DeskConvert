@@ -57,7 +57,8 @@ def png_depth(path: str) -> int | None:
 _RAW = {"dng", "arw", "cr2", "nef", "raf"}
 
 
-def _open(path, fmt=None):
+def open_source(path, fmt=None):
+    """Open a supported image for conversion or preview. The caller closes it."""
     from PIL import Image
 
     _register_optional()
@@ -81,7 +82,7 @@ def _open(path, fmt=None):
 
 def inspect_source(path: str, fmt: str | None = None) -> dict:
     """Read the decoder header without loading image pixels."""
-    with _open(path, fmt) as source:
+    with open_source(path, fmt) as source:
         return {
             "dimensions": source.size,
             "png_depth": png_depth(path) if source.format == "PNG" else None,
@@ -93,7 +94,7 @@ def preview(path: str, bounds: tuple[int, int]):
     """Read a thumbnail and the characteristics shown before conversion."""
     from PIL import Image, ImageOps
 
-    with _open(path) as source:
+    with open_source(path) as source:
         details = (
             source.size,
             getattr(source, "n_frames", 1),
@@ -106,7 +107,7 @@ def preview(path: str, bounds: tuple[int, int]):
 def convert(src: str, dst: str, src_fmt: str, dst_fmt: str, *, preset=None) -> None:
     from PIL import Image, ImageChops, ImageSequence
 
-    with _open(src, src_fmt) as source:
+    with open_source(src, src_fmt) as source:
         if dst_fmt == "webp" and source.format == "PNG":
             if (png_depth(src) or 0) > 8:
                 raise ValueError(Message("WebP cannot preserve the color depth of a 16-bit PNG."))

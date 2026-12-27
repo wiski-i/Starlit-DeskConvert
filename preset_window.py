@@ -264,7 +264,12 @@ class PresetWindow(ctk.CTkToplevel):
             self._refresh(max(0, min(self.current, len(self.items) - 1)))
 
     def _restore(self):
-        if show_dialog(self, tr("Restore defaults"), tr("Replace the current preset list with the defaults?"), confirm=True):
+        if show_dialog(
+            self,
+            tr("Restore defaults"),
+            tr("Replace the current preset list with the defaults?"),
+            confirm_label=tr("Restore defaults"),
+        ):
             self.items = presets.defaults()
             self._refresh(0)
 

@@ -28,7 +28,7 @@ from preview_window import PreviewWindow
 from theme import (
     ACCENT, ACCENT_2, ACCENT_H, ACCENT_HOVER, BG, BORDER, BORDER_H,
     ERR, FAINT, MUTED, OK, PANEL, PANEL_2, SUB, SURFACE, SURFACE_H, TEXT, WARN,
-    bind_window_frame, font,
+    bind_window_frame, fit_text, font,
 )
 
 try:
@@ -533,7 +533,7 @@ class App(_Root):
         )
         self.route_detail.pack(fill="x", padx=18, pady=(3, 4))
         card.bind("<Configure>", lambda e: self.route_detail.configure(
-            wraplength=max(220, e.width - 42)
+            wraplength=max(220, card._reverse_widget_scaling(e.width) - 42)
         ))
 
         self._localized(
@@ -788,8 +788,8 @@ class App(_Root):
     def _save_mode_changed(self, mode):
         replace = mode == tr(REPLACE_LABEL)
         if replace and sys.platform != "win32":
-            self.save_mode.set(tr(COPY_LABEL))
-            return
+            self.save_mode.set(self.save_mode.cget("values")[0])
+            replace = False
         if replace:
             caption = tr("The original goes to the Recycle Bin")
         elif self.out_dir:
@@ -798,6 +798,12 @@ class App(_Root):
             caption = tr("Same folder as the source")
         self.out_lbl.configure(text=caption)
         self.out_button.configure(state="disabled" if replace or self.busy else "normal")
+        self._update_route_detail()
+
+    def _source_action(self, preset):
+        if self.save_mode.get() == tr(REPLACE_LABEL):
+            return "recycle"
+        return preset.action if preset else "keep"
 
     # ───────────────────────────────────────── liste çizimi
     def _refresh(self):
@@ -857,19 +863,27 @@ class App(_Root):
         ctk.CTkLabel(chip, text="", image=icon(cat or "x", 22, color)).place(
             relx=0.5, rely=0.5, anchor="center")
 
+        ctk.CTkButton(row, text="", image=icon("x", 16, FAINT), width=32, height=32,
+                      corner_radius=8, fg_color="transparent", hover_color="#2A1C24",
+                      command=lambda: self._remove(f["path"])).pack(side="right", padx=8)
+
         mid = ctk.CTkFrame(row, fg_color="transparent")
         mid.pack(side="left", fill="x", expand=True, pady=6)
         name = ctk.CTkLabel(mid, text=short_text(info["name"], 35), anchor="w",
                             font=font(13, "bold"), text_color=TEXT)
         name.pack(fill="x")
         detail = ctk.CTkLabel(mid, text="", anchor="w", font=font(11))
+        detail.full_text = ""
         detail.pack(fill="x")
+
+        def fit_row(event):
+            name.configure(text=fit_text(name, info["name"], event.width))
+            detail.configure(text=fit_text(detail, detail.full_text, event.width, tail=18))
+
+        mid.bind("<Configure>", fit_row)
         for widget in (row, chip, mid, name, detail):
             widget.bind("<Button-1>", lambda _event, item=f: self._select_preview(item))
 
-        ctk.CTkButton(row, text="", image=icon("x", 16, FAINT), width=32, height=32,
-                      corner_radius=8, fg_color="transparent", hover_color="#2A1C24",
-                      command=lambda: self._remove(f["path"])).pack(side="right", padx=8)
         self.queue_rows[f["path"]] = (row, detail)
 
     def _refresh_row_detail(self, file, detail):
@@ -890,12 +904,13 @@ class App(_Root):
             if warning:
                 sub, sc = short_text(tr(warning), 40), WARN if output else ERR
             elif output:
-                sub, sc = short_text(os.path.basename(output), 25), OK
+                sub, sc = os.path.basename(output), OK
                 try:
                     sub += f"  ·  {human_size(os.path.getsize(output))}"
                 except OSError:
                     pass
-        detail.configure(text=sub, text_color=sc)
+        detail.full_text = sub
+        detail.configure(text=fit_text(detail, sub, detail.winfo_width(), tail=18), text_color=sc)
 
     def _remove(self, path):
         if self.busy:
@@ -979,6 +994,7 @@ class App(_Root):
             self.target_map = {}
             self.target.configure(values=["—"], state="disabled")
             self.target.set("—")
+            self._update_route_detail()
             self.src_lbl.configure(text="—", text_color=MUTED)
             self.src_icon.configure(image=icon("data", 18, FAINT))
             self.convert_btn.configure(state="disabled")
@@ -986,10 +1002,12 @@ class App(_Root):
             self.set_status(info.get("engine_msg") or tr("Waiting for files…"), WARN if file else MUTED)
             return
 
-        previous_category = self.primary_cat
-        previous_target = self.target.get()
+        previous = self.target.get() if self.primary_cat == info["category"] else None
+        previous_preset = self.target_map.get(previous, {}).get("preset")
         self.primary_cat = info["category"]
         self.target_map = {t["label"]: t for t in info["targets"]}
+        # Preset labels change with language, edits and duplicate names.
+        selected = previous if previous in self.target_map else None
         for item in self.presets:
             route = presets.target_for(item, info)
             if route:
@@ -998,15 +1016,15 @@ class App(_Root):
                 while label in self.target_map:
                     label += " ·"
                 self.target_map[label] = {**route, "label": label}
+                if previous_preset and item.id == previous_preset.id:
+                    selected = label
         labels = list(self.target_map.keys())
         color = CAT_COLORS[self.primary_cat]
         self.src_icon.configure(image=icon(self.primary_cat, 18, color))
         self.src_lbl.configure(text=info["format"].upper(), text_color=TEXT)
         suggested = {"png": "WEBP", "mp4": "GIF"}.get(info["format"], labels[0])
-        if previous_category == self.primary_cat and previous_target in labels:
-            suggested = previous_target
         self.target.configure(values=labels, state="normal")
-        self.target.set(suggested if suggested in labels else labels[0])
+        self.target.set(selected or (suggested if suggested in labels else labels[0]))
         self._target_changed(self.target.get())
 
     def _jobs_for(self, target):
@@ -1030,6 +1048,12 @@ class App(_Root):
 
     def _update_route_detail(self):
         target = self.target_map.get(self.target.get())
+        preset = target.get("preset") if target else None
+        default = tr("Use preset") if preset and preset.action != "keep" else tr(COPY_LABEL)
+        if self.save_mode.cget("values")[0] != default:
+            self.save_mode.configure(values=[default, tr(REPLACE_LABEL)])
+            if self.save_mode.get() != tr(REPLACE_LABEL):
+                self.save_mode.set(default)
         if target is None:
             return
         key = target["key"]
@@ -1039,10 +1063,12 @@ class App(_Root):
             (depth or 0) > 8 or (depth is not None and frames > 1)
         )
         color = SUB
-        if preset := target.get("preset"):
+        if preset:
             detail = tr("Output format · {format}", format=key.upper())
-            if preset.action != "keep":
-                detail += " · " + tr(f"Source action: {preset.action}")
+            action = self._source_action(preset)
+            if action != "keep":
+                detail += " · " + tr(f"Source action: {action}")
+                color = WARN
         elif blocked and (depth or 0) > 8:
             detail, color = tr("WebP cannot preserve the color depth of a 16-bit PNG."), WARN
         elif blocked:
@@ -1075,8 +1101,7 @@ class App(_Root):
         jobs = self._jobs_for(target)
         if not jobs:
             return
-        preset = target.get("preset")
-        action = "recycle" if self.save_mode.get() == tr(REPLACE_LABEL) else preset.action if preset else "keep"
+        action = self._source_action(target.get("preset"))
         self._begin_conversion(jobs, target, action, self.out_dir)
 
     def _begin_conversion(self, jobs, target, action, out_dir):
@@ -1085,7 +1110,7 @@ class App(_Root):
         if action == "delete" and not show_dialog(
             self, tr("Permanently delete originals"),
             tr("Permanently delete {count} original file(s) after verifying the outputs?", count=len(jobs)),
-            confirm=True,
+            confirm_label=tr("Convert"),
         ):
             return
         if action == "recycle" and not show_dialog(
@@ -1095,7 +1120,7 @@ class App(_Root):
                 "Convert {count} file(s)? After the output is verified, the original goes to the Recycle Bin.",
                 count=len(jobs),
             ),
-            confirm=True,
+            confirm_label=tr("Convert"),
         ):
             return
         self.busy = True

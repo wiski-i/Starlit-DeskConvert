@@ -5,10 +5,10 @@
   <p><a href="README.md">English</a> · <strong>Türkçe</strong></p>
   <p><a href="https://github.com/wiski-i/Starlit-DeskConvert/archive/refs/heads/main.zip"><strong>ZIP’i indir</strong></a> · <a href="#hızlı-başlangıç">Hızlı başlangıç</a> · <a href="#ekran-görüntüleri">Ekran görüntüleri</a> · <a href="#hazır-ayarlar">Hazır ayarlar</a></p>
   <p>
-    <img src="https://img.shields.io/badge/Platform-Windows-82405D?style=flat-square" alt="Windows">
-    <img src="https://img.shields.io/badge/Python-3.10%2B-7C4F70?style=flat-square" alt="Python 3.10 veya üzeri">
-    <img src="https://img.shields.io/badge/D%C3%B6n%C3%BC%C5%9F%C3%BCm-%C3%87evrimd%C4%B1%C5%9F%C4%B1-438575?style=flat-square" alt="Çevrimdışı dönüşüm">
-    <a href="LICENSE"><img src="https://img.shields.io/badge/Lisans-GPL--3.0--only-69304E?style=flat-square" alt="GPL-3.0-only"></a>
+    <img src="docs/badges/windows.svg" alt="Windows">
+    <img src="docs/badges/python.svg" alt="Python 3.10 veya üzeri">
+    <img src="docs/badges/offline-tr.svg" alt="Çevrimdışı dönüşüm">
+    <a href="LICENSE"><img src="docs/badges/license-tr.svg" alt="GPL-3.0-only"></a>
   </p>
 </div>
 

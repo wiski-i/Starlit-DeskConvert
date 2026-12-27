@@ -2,6 +2,7 @@
 
 import ctypes
 import sys
+import tkinter as tk
 from ctypes import wintypes
 from pathlib import Path
 
@@ -30,6 +31,35 @@ ERR = "#FFA3AD"
 
 def font(size: int = 13, weight: str = "normal") -> ctk.CTkFont:
     return ctk.CTkFont(family="Segoe UI", size=size, weight=weight)
+
+
+def fit_text(widget, text: str, width: int, tail: int = 10) -> str:
+    """Shorten a single line in the middle, keeping the file extension or format visible."""
+    scaled = widget.cget("font").create_scaled_tuple(widget._get_widget_scaling())
+
+    def fits(value):
+        return widget.tk.call("font", "measure", scaled, value) <= width
+
+    if width <= 1 or fits(text):
+        return text
+    suffix = text[-min(tail, len(text) // 2):]
+    while suffix and not fits("…" + suffix):
+        suffix = suffix[1:]
+    low, high = 0, len(text) - len(suffix)
+    while low < high:
+        middle = (low + high + 1) // 2
+        if fits(text[:middle] + "…" + suffix):
+            low = middle
+        else:
+            high = middle - 1
+    return text[:low] + "…" + suffix
+
+
+def center_popup(window, parent, width: int, height: int) -> None:
+    """Center a popup using screen pixels without applying DPI scaling twice."""
+    x = parent.winfo_rootx() + (parent.winfo_width() - width) // 2
+    y = parent.winfo_rooty() + (parent.winfo_height() - height) // 2
+    tk.Wm.geometry(window, f"{width}x{height}+{x}+{y}")
 
 
 def bind_window_frame(window: ctk.CTk | ctk.CTkToplevel) -> None:

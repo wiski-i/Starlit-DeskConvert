@@ -22,7 +22,7 @@ from engine.converters import documents, images, media
 from i18n import tr
 from theme import (
     ACCENT, ACCENT_HOVER, BG, BORDER_H, PANEL, PANEL_2, SUB, SURFACE, SURFACE_H,
-    TEXT, animations_enabled, font,
+    TEXT, animations_enabled, center_popup, font,
 )
 
 _TEXT_FORMATS = {"txt", "md", "rst", "tex", "html", "rtf", "org", "csv", "tsv", "json", "xml", "yaml", "svg"}
@@ -96,12 +96,10 @@ class PreviewWindow(ctk.CTkToplevel):
 
     def _build(self):
         parent = self.master
-        width = min(740, parent.winfo_width() - 38)
-        height = min(526, parent.winfo_height() - 42)
-        self.viewport = (width - 50, height - 125)
-        x = parent.winfo_rootx() + (parent.winfo_width() - width) // 2
-        y = parent.winfo_rooty() + (parent.winfo_height() - height) // 2
-        self.geometry(f"{width}x{height}{x:+d}{y:+d}")
+        width = min(self._apply_window_scaling(740), parent.winfo_width() - 38)
+        height = min(self._apply_window_scaling(526), parent.winfo_height() - 42)
+        self.viewport = (self._reverse_window_scaling(width) - 50, self._reverse_window_scaling(height) - 125)
+        center_popup(self, parent, width, height)
         if self.motion:
             self.attributes("-alpha", 0.25)
         card = ctk.CTkFrame(self, fg_color=PANEL, border_width=1, border_color=BORDER_H, corner_radius=22)
@@ -139,8 +137,7 @@ class PreviewWindow(ctk.CTkToplevel):
         try:
             category = self.info.get("category")
             if category == "image":
-                images.inspect_source(self.path)
-                source = Image.open(self.path)
+                source = images.open_source(self.path, self.info.get("format"))
                 if self.stop_video.is_set():
                     source.close()
                     return

@@ -8,7 +8,10 @@ import customtkinter as ctk
 from PIL import Image, ImageDraw
 
 from i18n import tr
-from theme import ACCENT, ACCENT_2, ACCENT_H, ACCENT_HOVER, BG, BORDER_H, PANEL, SUB, SURFACE, SURFACE_H, TEXT, font
+from theme import (
+    ACCENT, ACCENT_2, ACCENT_H, ACCENT_HOVER, BG, BORDER_H, PANEL, SUB, SURFACE,
+    SURFACE_H, TEXT, center_popup, fit_text, font,
+)
 
 
 def _chevron(px: int) -> ctk.CTkImage:
@@ -36,13 +39,33 @@ class FormatPicker(ctk.CTkComboBox):
         self.state = "normal"
         self._popup = None
         self._previous_grab = None
+        self._display = tk.StringVar(self)
+        self._entry.configure(textvariable=self._display)
+        self._entry.bind("<Configure>", self._fit_value)
         self.set("—")
         # The combobox paints its field, border and arrow on one canvas.
+        self._canvas.tag_bind("picker_chevron", "<Button-1>", self._clicked)
         self._entry.configure(cursor="hand2", takefocus=1)
         for sequence in ("<Button-1>", "<Return>", "<space>"):
             self._entry.bind(sequence, lambda _event: self._open() or "break")
         self._entry.bind("<FocusIn>", lambda _event: self.configure(border_color=ACCENT_H))
         self._entry.bind("<FocusOut>", lambda _event: self.configure(border_color=BORDER_H))
+
+    def set(self, value):
+        self._value = value
+        self._fit_value()
+
+    def get(self):
+        return self._value
+
+    def _fit_value(self, _event=None):
+        # The field may abbreviate the label, but selection always uses the full value.
+        width = self._entry.winfo_width()
+        text = fit_text(self, self._value, width)
+        if text != self._value:
+            title = self._value.removeprefix(tr("Preset · {name}", name=""))
+            text = fit_text(self, title, width)
+        self._display.set(text)
 
     def _draw(self, no_color_updates=False):
         super()._draw(no_color_updates)
@@ -91,7 +114,7 @@ class FormatPicker(ctk.CTkComboBox):
         shell = ctk.CTkFrame(popup, fg_color=PANEL, border_color=BORDER_H, border_width=1, corner_radius=11)
         shell.pack(fill="both", expand=True)
         items = tk.Listbox(
-            shell, height=min(11, len(self.values)), bg=PANEL, fg=TEXT,
+            shell, width=0, height=min(11, len(self.values)), bg=PANEL, fg=TEXT,
             selectbackground=SURFACE_H, selectforeground=TEXT, activestyle="none",
             relief="flat", borderwidth=0, highlightthickness=0, exportselection=False, font=("Segoe UI", 11),
         )
@@ -118,14 +141,17 @@ class FormatPicker(ctk.CTkComboBox):
         items.bind("<ButtonRelease-1>", choose)
         items.bind("<Return>", choose)
         popup.update_idletasks()
-        x = self.winfo_rootx()
+        # Let long preset names use the available space inside the parent.
+        parent = self.winfo_toplevel()
+        width = max(self.winfo_width(), min(popup.winfo_reqwidth(), parent.winfo_width() - 36))
+        x = min(self.winfo_rootx(), parent.winfo_rootx() + parent.winfo_width() - width - 18)
         y = self.winfo_rooty() + self.winfo_height() + 5
         height = popup.winfo_reqheight()
         if y + height > self.winfo_screenheight() - 40:
             y = self.winfo_rooty() - height - 5
         # The anchor and requested size are already measured in screen pixels.
         # "+-1650" keeps a monitor left of the primary; "-1650" would mean "from the right edge".
-        tk.Wm.geometry(popup, f"{self.winfo_width()}x{height}+{x}+{y}")
+        tk.Wm.geometry(popup, f"{width}x{height}+{x}+{y}")
         popup.bind("<Escape>", lambda _event: self._dismiss())
         popup.bind("<Button-1>", self._outside_click, add="+")
         popup.deiconify()
@@ -155,10 +181,12 @@ class FormatPicker(ctk.CTkComboBox):
             previous, self._previous_grab = self._previous_grab, None
             if previous is not None and previous.winfo_exists():
                 previous.grab_set()
-            self.focus_set()
+            self._entry.focus_set()
 
 
-def show_dialog(parent, title: str, message: str, *, confirm: bool = False) -> bool:
+def show_dialog(
+    parent, title: str, message: str, *, confirm_label: str | None = None
+) -> bool:
     """Show an app-themed notice or a confirmation with a safe keyboard default."""
     dialog = ctk.CTkToplevel(parent)
     dialog.withdraw()
@@ -184,25 +212,27 @@ def show_dialog(parent, title: str, message: str, *, confirm: bool = False) -> b
         dialog.destroy()
 
     ctk.CTkButton(
-        bar, text=tr("Convert") if confirm else tr("OK"), command=lambda: close(True),
+        bar, text=confirm_label or tr("OK"),
+        command=lambda: close(True),
         height=38, fg_color=ACCENT, hover_color=ACCENT_HOVER, font=font(13, "bold"),
     ).pack(side="right")
-    if confirm:
+    if confirm_label:
         ctk.CTkButton(
             bar, text=tr("Cancel"), command=close, height=38, width=98,
             fg_color=SURFACE, hover_color=SURFACE_H, font=font(13),
         ).pack(side="right", padx=(0, 8))
     dialog.update_idletasks()
-    width, height = 414, dialog.winfo_reqheight()
-    x = parent.winfo_rootx() + (parent.winfo_width() - width) // 2
-    y = parent.winfo_rooty() + (parent.winfo_height() - height) // 2
-    dialog.geometry(f"{width}x{height}{x:+d}{y:+d}")
+    center_popup(dialog, parent, dialog._apply_window_scaling(414), dialog.winfo_reqheight())
     dialog.bind("<Escape>", lambda _event: close())
-    dialog.bind("<Return>", lambda _event: close(not confirm))
+    dialog.bind("<Return>", lambda _event: close(not confirm_label))
     dialog.protocol("WM_DELETE_WINDOW", close)
     dialog.deiconify()
     dialog.wait_visibility()
+    previous_grab = dialog.grab_current()
     dialog.grab_set()
     dialog.focus_force()
     parent.wait_window(dialog)
+    if previous_grab is not None and previous_grab.winfo_exists():
+        previous_grab.grab_set()
+        previous_grab.focus_set()
     return accepted

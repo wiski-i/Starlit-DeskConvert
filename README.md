@@ -5,10 +5,10 @@
   <p><strong>English</strong> · <a href="README.tr.md">Türkçe</a></p>
   <p><a href="https://github.com/wiski-i/Starlit-DeskConvert/archive/refs/heads/main.zip"><strong>Download ZIP</strong></a> · <a href="#quick-start">Quick start</a> · <a href="#screenshots">Screenshots</a> · <a href="#presets">Presets</a></p>
   <p>
-    <img src="https://img.shields.io/badge/Platform-Windows-82405D?style=flat-square" alt="Windows">
-    <img src="https://img.shields.io/badge/Python-3.10%2B-7C4F70?style=flat-square" alt="Python 3.10 or later">
-    <img src="https://img.shields.io/badge/Conversion-Offline-438575?style=flat-square" alt="Offline conversion">
-    <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0--only-69304E?style=flat-square" alt="GPL-3.0-only"></a>
+    <img src="docs/badges/windows.svg" alt="Windows">
+    <img src="docs/badges/python.svg" alt="Python 3.10 or later">
+    <img src="docs/badges/offline.svg" alt="Offline conversion">
+    <a href="LICENSE"><img src="docs/badges/license.svg" alt="GPL-3.0-only"></a>
   </p>
 </div>
 

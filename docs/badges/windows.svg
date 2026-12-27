@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="124" height="20" role="img" aria-label="Platform: Windows">
+  <rect width="60" height="20" fill="#423844"/>
+  <rect x="60" width="64" height="20" fill="#82405D"/>
+  <g fill="#fff" font-family="Verdana, DejaVu Sans, sans-serif" font-size="11" text-anchor="middle">
+    <text x="30" y="14">Platform</text>
+    <text x="92" y="14">Windows</text>
+  </g>
+</svg>

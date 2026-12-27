@@ -107,6 +107,7 @@ _TURKISH = {
     "Compatible formats appear here.": "Dosyaya uygun formatlar burada görünür.",
     "Save method": "Kaydetme yöntemi",
     "Create a copy": "Kopya oluştur",
+    "Use preset": "Hazır ayarı uygula",
     "Replace original": "Orijinalin yerine koy",
     "Choose folder": "Klasör seç",
     "Same folder as the source": "Kaynakla aynı klasör",
